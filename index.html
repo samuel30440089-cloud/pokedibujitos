@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PokeDibujos</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#0d0d0f;color:#fff}
+header{background:#e50914;padding:18px 6%;display:flex;align-items:center;justify-content:space-between;box-shadow:0 3px 15px #000}
+.logo{font-size:30px;font-weight:900}.logo span{color:#111}
+nav button{background:#111;color:#fff;border:0;padding:11px 15px;margin:3px;border-radius:9px;cursor:pointer;font-weight:bold}
+nav button:hover{background:#333}.hero{text-align:center;padding:55px 20px;background:linear-gradient(135deg,#e50914,#7b0008)}
+.hero h1{font-size:48px;margin:0 0 10px}.hero p{font-size:18px}
+.container{max-width:1100px;margin:auto;padding:30px 18px}.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:25px}
+.tab{background:#1b1b1f;border:1px solid #333;color:#fff;padding:12px 20px;border-radius:10px;cursor:pointer}.tab.active{background:#e50914;border-color:#e50914}
+.panel{display:none}.panel.active{display:block}.card{background:#17171b;border:1px solid #2d2d32;border-radius:15px;padding:20px;margin-bottom:20px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}.draw-card{overflow:hidden}
+.draw-card img{width:100%;aspect-ratio:1;object-fit:cover;background:#fff}.draw-card h3{margin:12px 0 5px}.actions{display:flex;gap:8px;align-items:center}.like{background:#25252a;color:#fff;border:0;border-radius:8px;padding:9px 12px;cursor:pointer}.like.liked{background:#e50914}
+input,textarea{width:100%;background:#0d0d0f;color:white;border:1px solid #444;border-radius:9px;padding:12px;margin:7px 0}
+button.primary{background:#e50914;color:#fff;border:0;border-radius:9px;padding:12px 18px;font-weight:bold;cursor:pointer}
+#canvas{width:100%;max-width:800px;background:#fff;border-radius:12px;touch-action:none;cursor:crosshair}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.toolbar button{background:#29292e;color:#fff;border:0;padding:10px;border-radius:8px;cursor:pointer}
+.trace-area{display:grid;grid-template-columns:1fr 1fr;gap:15px}.trace-box{background:#fff;border-radius:12px;min-height:300px;display:flex;align-items:center;justify-content:center;color:#777;padding:20px}.trace-box img{max-width:100%;max-height:350px}
+.comment{border-top:1px solid #333;padding:10px 0}.small{color:#aaa;font-size:13px}
+footer{text-align:center;color:#888;padding:30px}
+@media(max-width:650px){.hero h1{font-size:36px}.trace-area{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="logo">Poke<span>Dibujos</span></div>
+<nav><button onclick="show('inicio')">Inicio</button><button onclick="show('dibujar')">Dibujar</button><button onclick="show('calcar')">Calcar</button><button onclick="show('subir')">Subir</button></nav></header>
+<section class="hero"><h1>🎨 PokeDibujos</h1><p>Dibuja, calca y comparte tus creaciones Pokémon.</p></section>
+<main class="container">
+<div class="tabs"><button class="tab active" onclick="show('inicio')">Galería</button><button class="tab" onclick="show('dibujar')">✏️ Dibujar</button><button class="tab" onclick="show('calcar')">🖼️ Calcar</button><button class="tab" onclick="show('subir')">⬆️ Subir dibujo</button></div>
+
+<section id="inicio" class="panel active"><h2>🔥 Dibujos de la comunidad</h2><div id="gallery" class="grid"></div></section>
+
+<section id="dibujar" class="panel"><div class="card"><h2>✏️ Tu lienzo</h2><div class="toolbar">
+<label>Color <input id="color" type="color" value="#e50914"></label><label>Tamaño <input id="size" type="range" min="1" max="40" value="6"></label>
+<button onclick="clearCanvas()">Limpiar</button><button onclick="saveCanvas()">Guardar dibujo</button></div><canvas id="canvas" width="800" height="550"></canvas></div></section>
+
+<section id="calcar" class="panel"><div class="card"><h2>🖼️ Modo calco</h2><p>Sube una imagen y úsala como referencia para dibujar encima.</p><input id="traceFile" type="file" accept="image/*"><div class="trace-area"><div class="trace-box" id="tracePreview">Tu imagen aparecerá aquí</div><canvas id="traceCanvas" width="600" height="400"></canvas></div></div></section>
+
+<section id="subir" class="panel"><div class="card"><h2>⬆️ Publicar tu dibujo</h2><input id="title" placeholder="Nombre de tu dibujo"><input id="author" placeholder="Tu nombre"><input id="upload" type="file" accept="image/*"><textarea id="desc" placeholder="Descripción (opcional)"></textarea><button class="primary" onclick="publish()">Publicar en PokeDibujos</button><p id="status"></p></div></section>
+
+<section id="comments" class="panel"><div class="card"><h2 id="commentTitle">Comentarios</h2><div id="commentList"></div><input id="commentName" placeholder="Tu nombre"><textarea id="commentText" placeholder="Escribe un comentario..."></textarea><button class="primary" onclick="addComment()">Comentar</button></div></section>
+</main><footer>PokeDibujos · Comunidad de artistas Pokémon · Hecho para practicar y compartir</footer>
+<script>
+const galleryEl=document.getElementById('gallery');
+let posts=JSON.parse(localStorage.getItem('pokedibujos_posts')||'[]');
+if(!posts.length){posts=[
+{title:'Pikachu',author:'Artista',img:'https://images.unsplash.com/photo-1606509211637-31f7aef6f0a7?auto=format&fit=crop&w=700&q=80',likes:12,comments:[]},
+{title:'Mi dibujo',author:'PokeFan',img:'https://images.unsplash.com/photo-1579546929518-9e396f3cc809?auto=format&fit=crop&w=700&q=80',likes:7,comments:[]}
+];save()}
+function save(){localStorage.setItem('pokedibujos_posts',JSON.stringify(posts))}
+function render(){galleryEl.innerHTML='';posts.forEach((p,i)=>{let d=document.createElement('article');d.className='card draw-card';d.innerHTML=`<img src="${p.img}"><h3>${esc(p.title)}</h3><div class="small">por ${esc(p.author)}</div><div class="actions"><button class="like" onclick="like(${i})">❤️ ${p.likes}</button><button class="like" onclick="openComments(${i})">💬 ${p.comments.length}</button></div>`;galleryEl.appendChild(d)})}
+function esc(s){return String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+function like(i){posts[i].likes++;save();render()}
+function show(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));render()}
+let current=-1;
+function openComments(i){current=i;show('comments');document.getElementById('commentTitle').textContent='Comentarios · '+posts[i].title;drawComments()}
+function drawComments(){let el=document.getElementById('commentList');el.innerHTML=posts[current].comments.map(c=>`<div class="comment"><b>${esc(c.name)}</b><div>${esc(c.text)}</div></div>`).join('')||'<p class="small">Sé el primero en comentar.</p>'}
+function addComment(){let n=document.getElementById('commentName').value.trim(),t=document.getElementById('commentText').value.trim();if(!n||!t)return;posts[current].comments.push({name:n,text:t});save();document.getElementById('commentText').value='';drawComments();render()}
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');let drawing=false;
+ctx.lineCap='round';ctx.lineJoin='round';
+canvas.addEventListener('pointerdown',e=>{drawing=true;ctx.beginPath();ctx.moveTo(...pos(e))});canvas.addEventListener('pointermove',e=>{if(!drawing)return;ctx.strokeStyle=color.value;ctx.lineWidth=size.value;ctx.lineTo(...pos(e));ctx.stroke()});window.addEventListener('pointerup',()=>drawing=false);
+function pos(e){let r=canvas.getBoundingClientRect();return[(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}
+function clearCanvas(){ctx.clearRect(0,0,canvas.width,canvas.height)}
+function saveCanvas(){let a=document.createElement('a');a.download='mi-pokedibujo.png';a.href=canvas.toDataURL();a.click()}
+upload.addEventListener('change',e=>{});
+function publish(){let f=document.getElementById('upload').files[0],title=document.getElementById('title').value.trim(),author=document.getElementById('author').value.trim()||'Artista';if(!f||!title){status.textContent='Selecciona un dibujo y ponle un nombre.';return}let r=new FileReader();r.onload=()=>{posts.unshift({title,author,img:r.result,likes:0,comments:[]});save();render();status.textContent='¡Dibujo publicado!';show('inicio')};r.readAsDataURL(f)}
+traceFile.addEventListener('change',e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{tracePreview.innerHTML=`<img src="${r.result}">`;};r.readAsDataURL(f)});
+render();
+</script></body></html>
