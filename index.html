@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PokeDibujos — Comunidad</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0b0d;color:#fff;font-family:Arial,sans-serif}
+header{background:#e50914;padding:14px 5%;display:flex;justify-content:space-between;align-items:center;gap:15px;position:sticky;top:0;z-index:5}.logo{font-size:28px;font-weight:900}.logo b{color:#111}
+nav{display:flex;gap:7px;flex-wrap:wrap}button{border:0;border-radius:9px;padding:10px 14px;font-weight:bold;cursor:pointer}nav button{background:#111;color:#fff}.primary{background:#e50914;color:#fff}.dark{background:#252529;color:#fff}
+main{max-width:1100px;margin:auto;padding:25px 16px}.hero{text-align:center;background:linear-gradient(135deg,#e50914,#650008);padding:45px 15px;border-radius:18px;margin-bottom:25px}.hero h1{font-size:44px;margin:0 0 8px}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}.tabs button.active{background:#e50914;color:#fff}
+.panel{display:none}.panel.active{display:block}.card{background:#17171b;border:1px solid #303035;border-radius:15px;padding:20px;margin-bottom:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:17px}.post{overflow:hidden;padding:0}.post img{width:100%;aspect-ratio:1;object-fit:cover;background:white}.post .inside{padding:14px}.muted{color:#aaa;font-size:13px}.actions{display:flex;gap:7px;margin-top:12px}.actions button{background:#28282d;color:#fff}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+input,textarea{width:100%;padding:12px;background:#0c0c0e;border:1px solid #444;color:#fff;border-radius:9px;margin:6px 0}
+#canvas{width:100%;max-width:800px;background:#fff;border-radius:12px;touch-action:none}.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.toolbar input{width:auto;margin:0}
+@media(max-width:650px){.hero h1{font-size:34px}.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="logo">Poke<b>Dibujos</b></div><nav>
+<button onclick="show('gallery')">Galería</button><button onclick="show('draw')">Dibujar</button><button onclick="show('upload')">Subir</button><button onclick="show('account')">Cuenta</button>
+</nav></header>
+<main>
+<section class="hero"><h1>🎨 PokeDibujos</h1><p>La comunidad para dibujar, compartir y descubrir arte Pokémon.</p></section>
+
+<section class="card" id="config">
+<h2>☁️ Conectar la comunidad</h2>
+<p class="muted">Pega aquí la URL y la clave pública de tu proyecto Supabase. Esto conecta todos los usuarios a la misma nube.</p>
+<div class="row"><input id="supabaseUrl" placeholder="https://tu-proyecto.supabase.co"><input id="supabaseKey" placeholder="Clave pública (publishable/anon)"></div>
+<button class="primary" onclick="connect()">Conectar</button> <span id="conn" class="muted"></span>
+</section>
+
+<div class="tabs"><button onclick="show('gallery')">🏠 Galería</button><button onclick="show('draw')">✏️ Dibujar</button><button onclick="show('upload')">⬆️ Subir</button><button onclick="show('account')">👤 Cuenta</button></div>
+
+<section id="gallery" class="panel active"><div class="card"><h2>🔥 Dibujos de la comunidad</h2><div id="galleryGrid" class="grid"></div></div></section>
+
+<section id="draw" class="panel"><div class="card"><h2>✏️ Dibujador</h2><div class="toolbar">Color <input id="color" type="color" value="#e50914"> Tamaño <input id="size" type="range" min="1" max="35" value="6"><button class="dark" onclick="clearCanvas()">Limpiar</button><button class="primary" onclick="downloadCanvas()">Guardar PNG</button></div><canvas id="canvas" width="800" height="550"></canvas></div></section>
+
+<section id="upload" class="panel"><div class="card"><h2>⬆️ Publicar dibujo</h2><input id="title" placeholder="Título del dibujo"><textarea id="description" placeholder="Descripción"></textarea><input id="file" type="file" accept="image/*"><button class="primary" onclick="publish()">Publicar</button><p id="uploadStatus"></p></div></section>
+
+<section id="account" class="panel"><div class="card"><h2>👤 Cuenta</h2><div id="accountArea"></div></div></section>
+</main>
+
+<script>
+let client=null,currentUser=null;
+function show(id){document.querySelectorAll('.panel').forEach(x=>x.classList.remove('active'));document.getElementById(id).classList.add('active');loadGallery()}
+function connect(){const u=supabaseUrl.value.trim(),k=supabaseKey.value.trim();if(!u||!k){conn.textContent=' Falta la URL o la clave.';return}localStorage.setItem('sb_url',u);localStorage.setItem('sb_key',k);loadSDK(u,k)}
+function loadSDK(u,k){if(window.supabase){client=window.supabase.createClient(u,k);conn.textContent=' Conectado ✅';refreshUser();return}let s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';s.onload=()=>{client=window.supabase.createClient(u,k);conn.textContent=' Conectado ✅';refreshUser()};document.head.appendChild(s)}
+if(localStorage.sb_url&&localStorage.sb_key){supabaseUrl.value=localStorage.sb_url;supabaseKey.value=localStorage.sb_key;loadSDK(localStorage.sb_url,localStorage.sb_key)}
+async function refreshUser(){if(!client)return;let r=await client.auth.getUser();currentUser=r.data.user||null;renderAccount();loadGallery()}
+function renderAccount(){accountArea.innerHTML=currentUser?`<p>Conectado como <b>${esc(currentUser.email)}</b></p><button class="dark" onclick="logout()">Cerrar sesión</button>`:`<input id="email" type="email" placeholder="Correo"><input id="pass" type="password" placeholder="Contraseña"><button class="primary" onclick="signup()">Crear cuenta</button> <button class="dark" onclick="login()">Iniciar sesión</button><p class="muted">Puede ser necesario confirmar el correo.</p>`}
+async function signup(){if(!client)return alert('Conecta Supabase primero');let r=await client.auth.signUp({email:email.value,password:pass.value});alert(r.error?r.error.message:'Cuenta creada. Revisa tu correo si se solicita.')}
+async function login(){if(!client)return alert('Conecta Supabase primero');let r=await client.auth.signInWithPassword({email:email.value,password:pass.value});if(r.error)alert(r.error.message);else refreshUser()}
+async function logout(){await client.auth.signOut();currentUser=null;renderAccount()}
+async function loadGallery(){let g=document.getElementById('galleryGrid');if(!g)return;if(!client){g.innerHTML='<p class="muted">Conecta Supabase para ver los dibujos de todos.</p>';return}let r=await client.from('drawings').select('*').order('created_at',{ascending:false});if(r.error){g.innerHTML='<p>Ejecuta primero el archivo supabase.sql en Supabase.</p>';return}g.innerHTML=r.data.map(p=>`<article class="card post"><img src="${p.image_url}"><div class="inside"><h3>${esc(p.title)}</h3><div class="muted">${esc(p.description||'')}</div><div class="actions"><button onclick="like(${p.id},${p.likes||0})">❤️ ${p.likes||0}</button><button onclick="comment(${p.id})">💬 Comentar</button></div></div></article>`).join('')||'<p>Aún no hay dibujos. ¡Sé el primero!</p>'}
+async function like(id,n){if(!currentUser)return alert('Inicia sesión para dar like.');let r=await client.from('drawings').update({likes:n+1}).eq('id',id);if(r.error)alert(r.error.message);else loadGallery()}
+async function comment(id){if(!currentUser)return alert('Inicia sesión para comentar.');let text=prompt('Escribe tu comentario:');if(!text)return;let r=await client.from('comments').insert({drawing_id:id,user_id:currentUser.id,text});if(r.error)alert(r.error.message);else alert('¡Comentario publicado!')}
+async function publish(){if(!client||!currentUser)return alert('Conecta Supabase e inicia sesión.');let f=file.files[0],t=title.value.trim();if(!f||!t)return alert('Pon título y selecciona una imagen.');let path=currentUser.id+'/'+Date.now()+'_'+f.name.replace(/[^a-zA-Z0-9._-]/g,'_');let up=await client.storage.from('drawings').upload(path,f);if(up.error)return alert(up.error.message);let url=client.storage.from('drawings').getPublicUrl(path).data.publicUrl;let r=await client.from('drawings').insert({title:t,description:description.value,image_url:url,likes:0,user_id:currentUser.id});if(r.error)alert(r.error.message);else{alert('¡Dibujo publicado!');title.value='';description.value='';file.value='';show('gallery')}}
+function esc(s){return String(s||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]))}
+const canvas=document.getElementById('canvas'),ctx=canvas.getContext('2d');let drawing=false;ctx.lineCap='round';ctx.lineJoin='round';
+canvas.addEventListener('pointerdown',e=>{drawing=true;ctx.beginPath();ctx.moveTo(...pos(e))});canvas.addEventListener('pointermove',e=>{if(!drawing)return;ctx.strokeStyle=color.value;ctx.lineWidth=size.value;ctx.lineTo(...pos(e));ctx.stroke()});window.addEventListener('pointerup',()=>drawing=false);
+function pos(e){let r=canvas.getBoundingClientRect();return[(e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height]}function clearCanvas(){ctx.clearRect(0,0,canvas.width,canvas.height)}function downloadCanvas(){let a=document.createElement('a');a.download='pokedibujo.png';a.href=canvas.toDataURL();a.click()}
+renderAccount();loadGallery();
+</script>
+</body></html>
